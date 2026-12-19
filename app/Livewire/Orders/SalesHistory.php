@@ -5,6 +5,7 @@ namespace App\Livewire\Orders;
 use App\Models\CashRegister;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\SalesQuantityReport;
 use App\Support\BusinessTime;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -20,6 +22,17 @@ class SalesHistory extends Component
     use WithPagination;
 
     protected string $paginationTheme = 'bootstrap';
+
+    public string $reportMode = 'daily';
+
+    public string $reportDate = '';
+
+    public string $reportRegisterId = '';
+
+    #[Locked]
+    public array $quantityFilters = [];
+
+    public ?string $expandedProductKey = null;
 
     public bool $hasSearched = false;
 
@@ -54,6 +67,98 @@ class SalesHistory extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()?->can('ver reportes'), 403);
+        $this->reportDate = BusinessTime::now()->toDateString();
+    }
+
+    public function generateReport(): void
+    {
+        abort_unless(auth()->user()?->can('ver reportes'), 403);
+        $this->validate(['reportMode' => ['required', 'in:daily,register,audit']]);
+
+        if ($this->reportMode === 'audit') {
+            $this->runAudit();
+
+            return;
+        }
+
+        $this->validate([
+            'reportDate' => $this->reportMode === 'daily' ? ['required', 'date_format:Y-m-d'] : ['nullable'],
+            'reportRegisterId' => ['required_if:reportMode,register', 'nullable', 'integer', 'exists:cash_registers,id'],
+        ], [
+            'reportDate.required' => 'Selecciona el día que deseas consultar.',
+            'reportDate.date_format' => 'Selecciona una fecha válida.',
+            'reportRegisterId.required_if' => 'Selecciona una caja para consultar el turno completo.',
+            'reportRegisterId.exists' => 'La caja seleccionada ya no está disponible.',
+            'reportRegisterId.integer' => 'Selecciona una caja válida.',
+        ]);
+
+        $this->quantityFilters = [
+            'mode' => $this->reportMode,
+            'date' => $this->reportDate,
+            'register_id' => $this->reportRegisterId,
+        ];
+        $this->expandedProductKey = null;
+        $this->hasSearched = false;
+        unset($this->quantityReport, $this->productSpecifications);
+        $this->dispatch('sales-history-updated');
+    }
+
+    public function updatedReportMode(): void
+    {
+        $this->clearQuantityReport();
+        $this->hasSearched = false;
+        $this->expandedOrderId = null;
+        $this->resetPage();
+        $this->forgetResults();
+        $this->dispatch('sales-history-updated');
+    }
+
+    public function updatedReportDate(): void
+    {
+        $this->clearQuantityReport();
+    }
+
+    public function updatedReportRegisterId(): void
+    {
+        $this->clearQuantityReport();
+    }
+
+    private function clearQuantityReport(): void
+    {
+        $this->quantityFilters = [];
+        $this->expandedProductKey = null;
+        $this->resetValidation();
+        unset($this->quantityReport, $this->productSpecifications);
+    }
+
+    #[Computed]
+    public function quantityReport(): array
+    {
+        if ($this->quantityFilters === [] || $this->reportMode === 'audit') {
+            return [];
+        }
+        abort_unless(auth()->user()?->can('ver reportes'), 403);
+
+        return app(SalesQuantityReport::class)->generate($this->quantityFilters);
+    }
+
+    public function toggleProduct(string $key): void
+    {
+        if (! isset($this->quantityReport['products'][$key])) {
+            return;
+        }
+        $this->expandedProductKey = $this->expandedProductKey === $key ? null : $key;
+        unset($this->productSpecifications);
+    }
+
+    #[Computed]
+    public function productSpecifications(): array
+    {
+        $product = $this->quantityReport['products'][$this->expandedProductKey] ?? null;
+
+        return $product
+            ? app(SalesQuantityReport::class)->specifications($this->quantityFilters, $product)
+            : [];
     }
 
     #[Computed]
@@ -83,6 +188,8 @@ class SalesHistory extends Component
 
     public function runAudit(): void
     {
+        abort_unless(auth()->user()?->can('ver reportes'), 403);
+        $this->reportMode = 'audit';
         $this->applyDatePreset();
 
         if (! $this->canViewFinancials) {
