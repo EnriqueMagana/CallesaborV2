@@ -81,6 +81,11 @@ class SalesHistory extends Component
             return;
         }
 
+        // A selected register always means its complete history, regardless of an old daily date.
+        if ($this->reportRegisterId !== '') {
+            $this->reportMode = 'register';
+        }
+
         $this->validate([
             'reportDate' => $this->reportMode === 'daily' ? ['required', 'date_format:Y-m-d'] : ['nullable'],
             'reportRegisterId' => ['required_if:reportMode,register', 'nullable', 'integer', 'exists:cash_registers,id'],
@@ -94,7 +99,7 @@ class SalesHistory extends Component
 
         $this->quantityFilters = [
             'mode' => $this->reportMode,
-            'date' => $this->reportDate,
+            'date' => $this->reportMode === 'daily' ? $this->reportDate : '',
             'register_id' => $this->reportRegisterId,
         ];
         $this->expandedProductKey = null;
@@ -111,6 +116,12 @@ class SalesHistory extends Component
         $this->resetPage();
         $this->forgetResults();
         $this->dispatch('sales-history-updated');
+
+        if ($this->reportMode === 'daily') {
+            $this->reportRegisterId = '';
+        } elseif ($this->reportMode === 'register' && $this->reportRegisterId !== '') {
+            $this->generateReport();
+        }
     }
 
     public function updatedReportDate(): void
@@ -121,6 +132,10 @@ class SalesHistory extends Component
     public function updatedReportRegisterId(): void
     {
         $this->clearQuantityReport();
+
+        if ($this->reportMode !== 'audit' && $this->reportRegisterId !== '') {
+            $this->generateReport();
+        }
     }
 
     private function clearQuantityReport(): void
