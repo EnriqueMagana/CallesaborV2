@@ -103,7 +103,7 @@ class SalesQuantityReport
         if ($filters['register_id'] !== '') {
             $orders->where('cash_register_id', (int) $filters['register_id']);
         }
-        if ($filters['mode'] === 'daily') {
+        if ($filters['mode'] === 'daily' && $filters['register_id'] === '') {
             [$start, $end] = BusinessTime::dateRange($filters['date'], $filters['date']);
             // Sale date is the accounting event, including orders opened the previous day.
             $orders->whereRaw('COALESCE(paid_at, accounted_at, created_at) BETWEEN ? AND ?', [$start, $end]);

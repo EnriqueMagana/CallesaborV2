@@ -1,9 +1,9 @@
-<div wire:loading wire:target="generateReport,toggleProduct" class="sales-quantity__loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando productos…</div>
+<div wire:loading wire:target="generateReport,toggleProduct,reportRegisterId,reportMode" class="sales-quantity__loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando productos…</div>
 
 @if($quantityFilters === [])
     <section class="app-card sales-quantity__welcome" aria-labelledby="quantity-welcome-title">
         <span class="sales-quantity__welcome-icon" aria-hidden="true"><i class="bx bx-food-menu"></i></span>
-        <div><span class="sales-audit-section-label">Del resumen al detalle</span><h2 id="quantity-welcome-title">Tu control de productos, en una consulta</h2><p>{{ $reportMode === 'register' ? 'Selecciona una caja para revisar todos los productos vendidos durante su turno.' : 'Elige un día y, si lo necesitas, una caja para revisar los productos vendidos.' }}</p><p>Genera el reporte y selecciona un producto para conocer sus cantidades por área y especificaciones.</p></div>
+        <div><span class="sales-audit-section-label">Del resumen al detalle</span><h2 id="quantity-welcome-title">Tu control de productos, en una consulta</h2><p>{{ $reportMode === 'register' ? 'Selecciona una caja y su historial completo se cargará automáticamente, sin elegir una fecha.' : 'Genera las ventas de un día o selecciona una caja para cargar automáticamente todo su historial.' }}</p><p>Selecciona un producto del reporte para conocer sus cantidades por área y especificaciones.</p></div>
         <ol class="sales-quantity__steps"><li><span>1</span> Categorías</li><li><span>2</span> Productos y cantidades</li><li><span>3</span> Detalle por área</li></ol>
     </section>
 @else

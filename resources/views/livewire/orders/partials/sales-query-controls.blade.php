@@ -8,8 +8,8 @@
         <div class="sales-audit-field">
             <label for="sales-query-mode">Consulta</label>
             <select id="sales-query-mode" wire:model.live="reportMode" class="form-select">
-                <option value="daily">Ventas del día</option>
-                <option value="register">Ventas de una caja</option>
+                <option value="daily">Ventas del día · Todas las cajas</option>
+                <option value="register">Ventas de una caja · Historial completo</option>
                 <option value="audit">Auditar ventas</option>
             </select>
         </div>
@@ -39,9 +39,9 @@
                 </div>
             @endif
             <div class="sales-audit-field sales-query__register" wire:key="quantity-register">
-                <label for="sales-query-register">Caja / turno{{ $reportMode === 'register' ? ' (obligatorio)' : '' }}</label>
+                <label for="sales-query-register">{{ $reportMode === 'register' ? 'Caja / turno (obligatorio)' : 'O consultar una caja completa' }}</label>
                 <select id="sales-query-register" wire:model.live="reportRegisterId" class="form-select" @required($reportMode === 'register') aria-describedby="sales-query-hint">
-                    <option value="">{{ $reportMode === 'register' ? 'Selecciona una caja' : 'Todas las cajas' }}</option>
+                    <option value="">{{ $reportMode === 'register' ? 'Selecciona una caja' : 'Seleccionar caja · Historial completo' }}</option>
                     @foreach($this->registers as $register)
                         <option value="{{ $register->id }}">#{{ $register->id }} · {{ $register->name }} · {{ \App\Support\BusinessTime::format($register->opened_at, 'd/m/Y H:i') }} · {{ $register->is_open ? 'Abierta' : 'Cerrada' }}</option>
                     @endforeach
@@ -51,13 +51,13 @@
         @endif
 
         <button type="submit" class="btn btn-primary sales-query__generate" wire:loading.attr="disabled" wire:target="generateReport,reportMode,reportDate,reportRegisterId">
-            <span wire:loading.remove wire:target="generateReport"><i class="bx bx-bar-chart-alt-2" aria-hidden="true"></i> Generar{{ $reportMode === 'audit' ? ' auditoría' : ' reporte' }}</span>
-            <span wire:loading wire:target="generateReport"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Generando…</span>
+            <span wire:loading.remove wire:target="generateReport,reportRegisterId"><i class="bx bx-bar-chart-alt-2" aria-hidden="true"></i> {{ $reportMode === 'audit' ? 'Generar auditoría' : ($quantityFilters !== [] ? 'Actualizar reporte' : 'Generar reporte') }}</span>
+            <span wire:loading wire:target="generateReport,reportRegisterId"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando…</span>
         </button>
     </div>
 
     @if($reportMode !== 'audit')
-        <p id="sales-query-hint" class="sales-query__hint"><i class="bx bx-info-circle" aria-hidden="true"></i> {{ $reportMode === 'register' ? 'Incluye el turno completo de la caja, aunque abarque varios días.' : 'Consulta el día completo, según la fecha de cobro o contabilización y la zona horaria del negocio.' }} Solo cantidades de productos.</p>
+        <p id="sales-query-hint" class="sales-query__hint"><i class="bx bx-info-circle" aria-hidden="true"></i> {{ $reportMode === 'register' ? 'Al seleccionar una caja se carga automáticamente su historial completo, aunque abarque varios días. Sin filtro de fecha.' : 'Elige la fecha para consultar el día completo de todas las cajas. Si seleccionas una caja, verás todo su historial sin filtrar por día.' }} Solo cantidades de productos.</p>
     @else
         @include('livewire.orders.partials.sales-audit-filters')
     @endif
